@@ -5276,14 +5276,15 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
       if (!permisoManualTv && window.innerWidth <= 900) return;
       if (typeof origAbrirTv === 'function') origAbrirTv.apply(this, arguments);
     };
-
-    document.addEventListener('click', function(e) {
+document.addEventListener('pointerdown', function(e) {
       const m = document.getElementById('modalTvTurnosComedor');
-      const btn = e.target ? e.target.closest('button, a, [role="button"]') : null;
-      const textoBtn = btn ? (btn.textContent || '').toLowerCase() : '';
-      const onclickBtn = btn ? (btn.getAttribute('onclick') || '').toLowerCase() : '';
+      const el = e.target;
+      if (!el) return;
+      const texto = (el.textContent || '').toLowerCase();
+      const cajaAccion = el.closest('[onclick], button, a, .btn, [class*="btn"], [class*="card"]');
+      const onclickStr = cajaAccion ? (cajaAccion.getAttribute('onclick') || '').toLowerCase() : '';
 
-      if (btn && !btn.closest('#modalTvTurnosComedor') && (textoBtn.includes('pantalla tv') || onclickBtn.includes('tv'))) {
+      if (!el.closest('#modalTvTurnosComedor') && (texto.includes('pantalla tv') || texto.includes('fila 50') || onclickStr.includes('tv'))) {
         permisoManualTv = true;
         appState.tvModalOpen = true;
         if (m) {
@@ -5294,7 +5295,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
         if (typeof origAbrirTv === 'function') origAbrirTv();
       }
 
-      if (btn && btn.closest('#modalTvTurnosComedor') && (textoBtn.includes('salir') || textoBtn.includes('cerrar') || textoBtn.includes('✕'))) {
+      if (el.closest('#modalTvTurnosComedor') && (texto.includes('salir') || texto.includes('cerrar') || texto.trim() === '✕')) {
         permisoManualTv = false;
         appState.tvModalOpen = false;
         if (m) {
