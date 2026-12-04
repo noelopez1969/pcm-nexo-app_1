@@ -5205,6 +5205,8 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
       delete copy.activeTab;
       delete copy.session;
       delete copy.selectedOtId;
+      delete copy.tvModalOpen;
+      delete copy.comedorTvFullscreen;
       return copy;
     }
 
@@ -5220,11 +5222,13 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
       const tab = appState.activeTab;
       const ses = appState.session;
       const otSel = appState.selectedOtId;
+      const tvOpen = appState.tvModalOpen;
 
       appState = Object.assign(getDefaultState(), datos);
       appState.activeTab = tab;
       appState.session = ses;
       appState.selectedOtId = otSel;
+      appState.tvModalOpen = tvOpen;
 
       const newListos = (appState.comedorTvTurnos || []).filter(t => t.estado === 'LISTO').length;
       if (newListos > prevListos && typeof reproducirCampanaTurno === 'function') {
@@ -5251,7 +5255,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
       });
     };
 
-    // 6. Sincronización inicial + respaldo automático cada 4 seg (ideal para celulares)
+   // 6. Sincronización inicial + respaldo automático cada 4 seg (ideal para celulares)
     async function pullFromCloud() {
       const { data, error } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).maybeSingle();
       if (!error && data && data.datos) {
@@ -5265,8 +5269,8 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
           actualizado_en: new Date().toISOString()
         });
       }
-    }
-
+     appState.tvModalOpen = false;
+    if (typeof renderAll === 'function') renderAll();
     pullFromCloud();
 
     sb.channel('pcmnexo-live')
