@@ -5327,11 +5327,14 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   btnTv.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#059669;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,0.45);cursor:pointer;';
   document.body.appendChild(btnTv);
 
-  function alternarTv(abrir) {
+ function alternarTv(abrir) {
     tvAbierta = abrir;
     const modal = document.getElementById('modalTvTurnosComedor');
     if (modal) {
       if (abrir) {
+        if (modal.parentElement !== document.body) {
+          document.body.appendChild(modal);
+        }
         modal.classList.add('active', 'tv-forzada-visible');
         modal.scrollTop = 0;
       } else {
@@ -5342,7 +5345,6 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     btnTv.textContent = abrir ? '✕ Cerrar TV' : '📺 TV Turnos';
     btnTv.style.background = abrir ? '#dc2626' : '#059669';
   }
-
   btnTv.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
