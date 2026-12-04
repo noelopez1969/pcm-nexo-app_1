@@ -5275,9 +5275,39 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
       const modalTv = document.getElementById('modalTvTurnosComedor');
       if (modalTv) modalTv.classList.remove('active');
     }
+     let permisoManualTv = false;
+    const origAbrirTv = window.abrirTvTurnosComedor;
+    window.abrirTvTurnosComedor = function() {
+      if (!permisoManualTv && window.innerWidth <= 900) return;
+      if (typeof origAbrirTv === 'function') origAbrirTv.apply(this, arguments);
+    };
+
+    document.addEventListener('click', function(e) {
+      if (e.target && e.target.closest('[onclick*="abrirTvTurnosComedor"]')) {
+        permisoManualTv = true;
+        const m = document.getElementById('modalTvTurnosComedor');
+        if (m) m.style.display = '';
+      }
+      if (e.target && e.target.closest('[onclick*="cerrarTvTurnosComedor"]')) {
+        permisoManualTv = false;
+      }
+    }, true);
+
+    function forzarCerrarTvLocal() {
+      if (permisoManualTv) return;
+      appState.tvModalOpen = false;
+      if (typeof cerrarTvTurnosComedor === 'function') cerrarTvTurnosComedor();
+      const modalTv = document.getElementById('modalTvTurnosComedor');
+      if (modalTv) {
+        modalTv.classList.remove('active');
+        modalTv.style.display = 'none';
+      }
+    }
+
     forzarCerrarTvLocal();
-    setTimeout(forzarCerrarTvLocal, 600);
-    setTimeout(forzarCerrarTvLocal, 1500);
+    setTimeout(forzarCerrarTvLocal, 300);
+    setTimeout(forzarCerrarTvLocal, 1000);
+    setTimeout(forzarCerrarTvLocal, 2500);
     pullFromCloud();
     sb.channel('pcmnexo-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pcmnexo_estado', filter: 'id=eq.' + ROW_ID }, payload => {
