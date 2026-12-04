@@ -5269,10 +5269,16 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
           actualizado_en: new Date().toISOString()
         });
       }
-     appState.tvModalOpen = false;
-    if (typeof renderAll === 'function') renderAll();
+     function forzarCerrarTvLocal() {
+      appState.tvModalOpen = false;
+      if (typeof cerrarTvTurnosComedor === 'function') cerrarTvTurnosComedor();
+      const modalTv = document.getElementById('modalTvTurnosComedor');
+      if (modalTv) modalTv.classList.remove('active');
+    }
+    forzarCerrarTvLocal();
+    setTimeout(forzarCerrarTvLocal, 600);
+    setTimeout(forzarCerrarTvLocal, 1500);
     pullFromCloud();
-
     sb.channel('pcmnexo-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pcmnexo_estado', filter: 'id=eq.' + ROW_ID }, payload => {
         if (payload.new && payload.new.datos) applyRemoteState(payload.new.datos);
