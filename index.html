@@ -5211,7 +5211,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   document.body.appendChild(btnTv);
 
   let scrollPrevio = 0;
-  window.sincronizarTarjetasTv = function () {
+   window.sincronizarTarjetasTv = function () {
     const modal = document.getElementById('modalTvTurnosComedor');
     if (!modal || typeof appState === 'undefined') return;
 
@@ -5223,15 +5223,46 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     const listos = lista.filter(t => String(t.estado || '').toUpperCase().includes('LISTO'));
     const prep = lista.filter(t => !String(t.estado || '').toUpperCase().includes('LISTO') && !String(t.estado || '').toUpperCase().includes('ENTREGADO'));
 
-    const grids = modal.querySelectorAll('.tv-cards-grid-3col');
-    if (grids.length >= 2) {
-      grids[0].innerHTML = listos.length
-        ? listos.map(t => `<div class="tv-card-ready-item"><span class="ticket-id">${t.folio || t.turno || t.id || ''} - ${t.empleado || t.nombre || t.cliente || ''}</span><span class="ticket-tag">LISTO</span></div>`).join('')
-        : '<div style="color:#94a3b8;padding:12px;">Sin pedidos listos por recoger</div>';
+    let cajaListos = null, cajaPrep = null;
+    modal.querySelectorAll('div, section, h2, h3, span').forEach(el => {
+      const txt = (el.textContent || '').trim().toUpperCase();
+      if (txt === 'LISTOS PARA RECOGER' && el.parentElement && el.parentElement.nextElementSibling) {
+        cajaListos = el.parentElement.nextElementSibling;
+      }
+      if (txt === 'EN PREPARACIÓN EN COCINA' && el.parentElement && el.parentElement.nextElementSibling) {
+        cajaPrep = el.parentElement.nextElementSibling;
+      }
+      if (el.children.length === 0 && /^\d+\s+LISTOS$/i.test(txt)) {
+        el.textContent = listos.length + ' LISTOS';
+      }
+      if (el.children.length === 0 && /^\d+\s+EN COLA$/i.test(txt)) {
+        el.textContent = prep.length + ' EN COLA';
+      }
+    });
 
-      grids[1].innerHTML = prep.length
-        ? prep.map(t => `<div class="tv-card-prep-item"><span class="ticket-id">${t.folio || t.turno || t.id || ''} - ${t.empleado || t.nombre || t.cliente || ''}</span><span class="ticket-tag">EN PREPARACIÓN</span></div>`).join('')
-        : '<div style="color:#94a3b8;padding:12px;">Sin pedidos en preparación</div>';
+    const renderCard = (t, tipo) => {
+      const esListo = tipo === 'listo';
+      const bgTag = esListo ? '#10b981' : '#ea580c';
+      const borde = esListo ? '#86efac' : '#fdba74';
+      const label = esListo ? 'LISTO' : 'EN PREPARACIÓN';
+      const folio = t.folio || t.turno || t.id || '';
+      const nombre = t.empleado || t.nombre || t.cliente || '';
+      const extra = t.cantidad > 1 ? ` (${t.cantidad} platillos)` : '';
+      return `<div style="background:#fff;border:2px solid ${borde};border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+        <strong style="color:#0f172a;font-size:15px;">${folio} - ${nombre}${extra}</strong>
+        <span style="background:${bgTag};color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;white-space:nowrap;">${label}</span>
+      </div>`;
+    };
+
+    if (cajaListos) {
+      cajaListos.innerHTML = listos.length
+        ? listos.map(t => renderCard(t, 'listo')).join('')
+        : '<div style="color:#64748b;font-weight:600;padding:12px;grid-column:1/-1;">Sin pedidos listos por recoger</div>';
+    }
+    if (cajaPrep) {
+      cajaPrep.innerHTML = prep.length
+        ? prep.map(t => renderCard(t, 'prep')).join('')
+        : '<div style="color:#64748b;font-weight:600;padding:12px;grid-column:1/-1;">Sin pedidos en preparación</div>';
     }
   };
   window.alternarTv = function (abrir) {
