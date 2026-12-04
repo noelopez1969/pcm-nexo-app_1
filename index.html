@@ -5171,113 +5171,14 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
 
     document.addEventListener('DOMContentLoaded', initApp);
   </script>
-<!-- CONEXIÓN EN TIEMPO REAL SUPABASE (PC + MÓVIL + TV 50") -->
-<script>
-(function() {
-  const sdk = document.createElement('script');
-  sdk.src = 'https://' + 'cdn.jsdelivr.net/npm/' + '@supabase/supabase-js@2';
-  sdk.onload = iniciarSupabaseVivo;
-  document.head.appendChild(sdk);
 
-  function iniciarSupabaseVivo() {
-    const SUPABASE_URL = 'https://' + 'clhvcrztaxdopyelkmfl.' + 'supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_MA9u2uXKf32-vOEDOKpoIA_ohrq5T8e';
-
-    if (!window.supabase) return;
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const ROW_ID = 'planta_guadalupe_principal';
-    let isSyncing = false;
-    let lastHash = '';
-
-    // 1. Cambiar indicador visual a CLOUD SYNC EN VIVO
-    document.querySelectorAll('.lan-badge span:last-child').forEach(el => {
-      el.textContent = 'CLOUD SYNC EN VIVO';
-    });
-
-    // 2. Desbloquear campana sonora al primer clic/toque en PC, TV o Celular
-    document.addEventListener('click', () => {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) { const c = new AC(); c.resume(); }
-    }, { once: true });
-
-    // 3. Empaquetar estado compartido (sin afectar pestaña ni sesión local)
-    function getSharedState() {
-      const copy = Object.assign({}, appState);
-      delete copy.activeTab;
-      delete copy.session;
-      delete copy.selectedOtId;
-      delete copy.tvModalOpen;
-      delete copy.comedorTvFullscreen;
-      return copy;
-    }
-
-    // 4. Aplicar cambios recibidos desde la nube
-    function applyRemoteState(datos) {
-      if (!datos || !Array.isArray(datos.ots)) return;
-      const hash = JSON.stringify(datos);
-      if (hash === lastHash) return;
-      lastHash = hash;
-      isSyncing = true;
-
-      const prevListos = (appState.comedorTvTurnos || []).filter(t => t.estado === 'LISTO').length;
-      const tab = appState.activeTab;
-      const ses = appState.session;
-      const otSel = appState.selectedOtId;
-      const tvOpen = appState.tvModalOpen;
-
-      appState = Object.assign(getDefaultState(), datos);
-      appState.activeTab = tab;
-      appState.session = ses;
-      appState.selectedOtId = otSel;
-      appState.tvModalOpen = tvOpen;
-
-      const newListos = (appState.comedorTvTurnos || []).filter(t => t.estado === 'LISTO').length;
-      if (newListos > prevListos && typeof reproducirCampanaTurno === 'function') {
-        reproducirCampanaTurno();
-      }
-
-      if (typeof renderAll === 'function') renderAll();
-      isSyncing = false;
-    }
-
-    // 5. Interceptar saveState() para guardar en Supabase en cada movimiento
-    const origSave = window.saveState;
-    window.saveState = async function() {
-      if (typeof origSave === 'function') await origSave();
-      if (isSyncing || typeof appState === 'undefined') return;
-      const payload = getSharedState();
-      const hash = JSON.stringify(payload);
-      if (hash === lastHash) return;
-      lastHash = hash;
-      await sb.from('pcmnexo_estado').upsert({
-        id: ROW_ID,
-        datos: payload,
-        actualizado_en: new Date().toISOString()
-      });
-    };
-
-   // 6. Sincronización inicial + respaldo automático cada 4 seg (ideal para celulares)
-    async function pullFromCloud() {
-      const { data, error } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).maybeSingle();
-      if (!error && data && data.datos) {
-        applyRemoteState(data.datos);
-      } else if (!error && !data) {
-        const payload = getSharedState();
-        lastHash = JSON.stringify(payload);
-        await sb.from('pcmnexo_estado').upsert({
-          id: ROW_ID,
-          datos: payload,
-          actualizado_en: new Date().toISOString()
-        });
-      
-    let permisoManualTv = false;
 <!-- CONEXIÓN SUPABASE + BOTÓN TV TURNOS -->
-<script src="https://jsdelivr.net"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
-  const SUPABASE_URL = 'https://supabase.co';
-  const SUPABASE_KEY = 'PEGA_AQUI_TU_LLAVE_ANON_PUBLIC';
-  const ROW_ID = 1;
+  const SUPABASE_URL = 'https://clhvcrztaxdopyelkmfl.supabase.co2';
+  const SUPABASE_KEY = • 'sb_publishable_MA9u2uXKf32-vOEDOKpoIA_ohrq5T8e';
+  const ROW_ID = 'planta_guadalupe_principal';
 
   // 1. Indicador arriba
   document.querySelectorAll('*').forEach(el => {
