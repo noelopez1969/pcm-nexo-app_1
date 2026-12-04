@@ -5271,40 +5271,72 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
         });
       
     let permisoManualTv = false;
-    const origAbrirTv = window.abrirTvTurnosComedor;
-    window.abrirTvTurnosComedor = function() {
-      if (!permisoManualTv && window.innerWidth <= 900) return;
-      if (typeof origAbrirTv === 'function') origAbrirTv.apply(this, arguments);
-    };
-document.addEventListener('pointerdown', function(e) {
-      const m = document.getElementById('modalTvTurnosComedor');
-      const el = e.target;
-      if (!el) return;
-      const texto = (el.textContent || '').toLowerCase();
-      const cajaAccion = el.closest('[onclick], button, a, .btn, [class*="btn"], [class*="card"]');
-      const onclickStr = cajaAccion ? (cajaAccion.getAttribute('onclick') || '').toLowerCase() : '';
 
-      if (!el.closest('#modalTvTurnosComedor') && (texto.includes('pantalla tv') || texto.includes('fila 50') || onclickStr.includes('tv'))) {
+    function forzarCerrarTvLocal() {
+      if (permisoManualTv) return;
+      appState.tvModalOpen = false;
+      const modalTv = document.getElementById('modalTvTurnosComedor');
+      if (modalTv) {
+        modalTv.classList.remove('tv-manual-abierta');
+        modalTv.classList.remove('active');
+        modalTv.style.display = 'none';
+      }
+    }
+
+    function toggleTvMovil() {
+      const m = document.getElementById('modalTvTurnosComedor');
+      if (!m) return;
+      if (!permisoManualTv) {
         permisoManualTv = true;
         appState.tvModalOpen = true;
-        if (m) {
-          m.classList.add('tv-manual-abierta');
-          m.classList.add('active');
-          m.style.display = '';
-        }
-        if (typeof origAbrirTv === 'function') origAbrirTv();
-      }
-
-      if (el.closest('#modalTvTurnosComedor') && (texto.includes('salir') || texto.includes('cerrar') || texto.trim() === '✕')) {
+        m.classList.add('tv-manual-abierta');
+        m.classList.add('active');
+        m.style.display = 'block';
+        if (typeof renderAll === 'function') renderAll();
+      } else {
         permisoManualTv = false;
-        appState.tvModalOpen = false;
-        if (m) {
-          m.classList.remove('tv-manual-abierta');
-          m.classList.remove('active');
-          m.style.display = 'none';
+        forzarCerrarTvLocal();
+      }
+    }
+
+    // Crear botón táctil directo para móviles (si ancho <= 900px)
+    if (window.innerWidth <= 900 && !document.getElementById('btnFlotanteTvMovil')) {
+      const btnTv = document.createElement('button');
+      btnTv.id = 'btnFlotanteTvMovil';
+      btnTv.textContent = '📺 TV Turnos';
+      btnTv.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#0f172a;color:#38bdf8;border:2px solid #38bdf8;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.4);cursor:pointer;';
+      btnTv.onclick = toggleTvMovil;
+      document.body.appendChild(btnTv);
+    }
+
+    // También escuchar el botón Salir dentro de la TV
+    document.addEventListener('click', function(e) {
+      const m = document.getElementById('modalTvTurnosComedor');
+      if (e.target && e.target.closest('#modalTvTurnosComedor')) {
+        const txt = (e.target.textContent || '').toLowerCase();
+        if (txt.includes('salir') || txt.includes('cerrar') || txt.trim() === '✕') {
+          permisoManualTv = false;
+          forzarCerrarTvLocal();
         }
       }
     }, true);
+
+    forzarCerrarTvLocal();
+    setTimeout(forzarCerrarTvLocal, 300);
+    setTimeout(forzarCerrarTvLocal, 1000);
+    setTimeout(forzarCerrarTvLocal, 2500);
+    pullFromCloud();
+
+    sb.channel('pcmnexo-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pcmnexo_estado', filter: 'id=eq.' + ROW_ID }, payload => {
+        if (payload.new && payload.new.datos) applyRemoteState(payload.new.datos);
+      })
+      .subscribe();
+
+    setInterval(pullFromCloud, 4000);
+  }
+})();
+</script>
 
     function forzarCerrarTvLocal() {
       if (permisoManualTv) return;
