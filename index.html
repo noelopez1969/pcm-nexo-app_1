@@ -5258,64 +5258,68 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
 </script>
 
 <!-- BLOQUE 2: SINCRONIZACIÓN SUPABASE (PC <-> TELÉFONO) -->
-<script src="https://jsdelivr.net"></script>
 <script>
 (function () {
-  const SUPABASE_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-  const SUPABASE_KEY = 'sb_publishable_MA9u2uXKf32-vOEDOKpoIA_ohrq5T8e';
-  const ROW_ID = 'planta_guadalupe_principal';
   function marcarEnVivo(texto) {
     document.querySelectorAll('*').forEach(el => {
-      if (el.children.length === 0 && (el.textContent.trim() === 'LAN 12 ms' || el.textContent.includes('CLOUD'))) {
+      if (el.children.length === 0 && (el.textContent.trim() === 'LAN 12 ms' || el.textContent.includes('CLOUD') || el.textContent.includes('SDK') || el.textContent.includes('ERR'))) {
         el.textContent = texto;
         el.style.color = '#10b981';
       }
     });
   }
 
-  if (!window.supabase) {
-    marcarEnVivo('SIN SDK CLOUD');
-    return;
-  }
+  const sdk = document.createElement('script');
+  sdk.src = 'https://' + 'cdn.jsdelivr.net/npm/' + '@supabase/supabase-js@2';
+  sdk.onload = conectarNube;
+  sdk.onerror = () => marcarEnVivo('ERR SDK');
+  document.head.appendChild(sdk);
 
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  let lastHash = '', bloqueado = false;
+  function conectarNube() {
+    const SUPABASE_URL = 'https://' + 'clhvcrztaxdopyelkmfl.' + 'supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_MA9u2uXKf32-vOEDOKpoIA_ohrq5T8e';
+    const ROW_ID = 'planta_guadalupe_principal';
 
-  async function descargar() {
-    if (bloqueado) return;
-    try {
-      const { data, error } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).maybeSingle();
-      if (error) { marcarEnVivo('ERR: ' + error.message); return; }
-      marcarEnVivo('CLOUD SYNC EN VIVO');
-      if (!data || !data.datos) return;
-      const json = JSON.stringify(data.datos);
-      if (json === lastHash) return;
-      lastHash = json;
-      bloqueado = true;
-      Object.assign(appState, data.datos);
-      appState.tvModalOpen = window.tvAbiertaLocal;
-      if (typeof renderAll === 'function') renderAll();
-      window.alternarTv(window.tvAbiertaLocal);
-    } finally {
-      setTimeout(() => { bloqueado = false; }, 400);
+    if (!window.supabase) { marcarEnVivo('SIN SDK'); return; }
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let lastHash = '', bloqueado = false;
+
+    async function descargar() {
+      if (bloqueado) return;
+      try {
+        const { data, error } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).maybeSingle();
+        if (error) { marcarEnVivo('ERR: ' + error.message); return; }
+        marcarEnVivo('CLOUD SYNC EN VIVO');
+        if (!data || !data.datos) return;
+        const json = JSON.stringify(data.datos);
+        if (json === lastHash) return;
+        lastHash = json;
+        bloqueado = true;
+        Object.assign(appState, data.datos);
+        appState.tvModalOpen = window.tvAbiertaLocal;
+        if (typeof renderAll === 'function') renderAll();
+        window.alternarTv(window.tvAbiertaLocal);
+      } finally {
+        setTimeout(() => { bloqueado = false; }, 400);
+      }
     }
-  }
 
-  async function subir() {
-    if (bloqueado || typeof appState === 'undefined') return;
-    try {
-      const copia = Object.assign({}, appState, { tvModalOpen: false });
-      const json = JSON.stringify(copia);
-      if (json === lastHash) return;
-      lastHash = json;
-      const { error } = await sb.from('pcmnexo_estado').upsert({ id: ROW_ID, datos: copia });
-      if (error) marcarEnVivo('ERR UP: ' + error.message);
-    } catch (e) {}
-  }
+    async function subir() {
+      if (bloqueado || typeof appState === 'undefined') return;
+      try {
+        const copia = Object.assign({}, appState, { tvModalOpen: false });
+        const json = JSON.stringify(copia);
+        if (json === lastHash) return;
+        lastHash = json;
+        const { error } = await sb.from('pcmnexo_estado').upsert({ id: ROW_ID, datos: copia });
+        if (error) marcarEnVivo('ERR UP: ' + error.message);
+      } catch (e) {}
+    }
 
-  descargar();
-  setInterval(descargar, 2500);
-  setInterval(subir, 1500);
+    descargar();
+    setInterval(descargar, 2500);
+    setInterval(subir, 1500);
+  }
 })();
 </script>
 </body>
