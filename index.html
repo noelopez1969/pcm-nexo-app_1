@@ -5276,7 +5276,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
 <script>
 (function () {
   const SUPABASE_URL = 'https://supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_Mc8n6M3fZ-u504B2p1eLA_zhyJTR9';
+  const SUPABASE_KEY = 'PEGA_AQUI_TU_LLAVE_ANON_PUBLIC';
   const ROW_ID = 1;
 
   // 1. Indicador arriba
@@ -5290,6 +5290,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   // 2. Botón flotante para abrir/cerrar TV Turnos
   let tvAbierta = false;
   const btnTv = document.createElement('button');
+  btnTv.type = 'button';
   btnTv.textContent = '📺 TV Turnos';
   btnTv.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#059669;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,0.35);cursor:pointer;';
   document.body.appendChild(btnTv);
@@ -5305,7 +5306,12 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     btnTv.style.background = abrir ? '#dc2626' : '#059669';
   }
 
-  btnTv.addEventListener('click', () => alternarTv(!tvAbierta));
+  btnTv.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    alternarTv(!tvAbierta);
+  });
+
   document.addEventListener('click', (e) => {
     const txt = (e.target.textContent || '').trim();
     if (txt.includes('Abrir Pantalla TV')) alternarTv(true);
@@ -5313,7 +5319,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   });
 
   // 3. Sincronización en la nube (PC <-> Teléfono)
-  if (!window.supabase) return;
+  if (!window.supabase || SUPABASE_KEY.includes('PEGA_AQUI')) return;
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   let lastHash = '', bloqueado = false;
 
