@@ -979,17 +979,18 @@
     }
 /* TV Responsive Mobile */
 @media (max-width: 768px) {
-  #modalTvTurnosComedor {
-    padding: 4px !important;
-    align-items: flex-start !important;
+  #modalTvTurnosComedor:not(.tv-manual-abierta) {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
-  #modalTvTurnosComedor {
+  #modalTvTurnosComedor.tv-manual-abierta {
     padding: 4px !important;
     display: block !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
   }
-  #modalTvTurnosComedor .modal-box.tv-bezel {
+   #modalTvTurnosComedor .modal-box.tv-bezel {
     width: 100% !important;
     max-width: 100% !important;
     border-width: 4px !important;
@@ -5268,12 +5269,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
           datos: payload,
           actualizado_en: new Date().toISOString()
         });
-      }
-     function forzarCerrarTvLocal() {
-      appState.tvModalOpen = false;
-      if (typeof cerrarTvTurnosComedor === 'function') cerrarTvTurnosComedor();
-      const modalTv = document.getElementById('modalTvTurnosComedor');
-      if (modalTv) modalTv.classList.remove('active');
+      
     }
      let permisoManualTv = false;
     const origAbrirTv = window.abrirTvTurnosComedor;
@@ -5283,13 +5279,17 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     };
 
     document.addEventListener('click', function(e) {
-      if (e.target && e.target.closest('[onclick*="abrirTvTurnosComedor"]')) {
+      const m = document.getElementById('modalTvTurnosComedor');
+      if (e.target && e.target.closest('[onclick*="abrirTv"], [onclick*="TvTurnos"]')) {
         permisoManualTv = true;
-        const m = document.getElementById('modalTvTurnosComedor');
-        if (m) m.style.display = '';
+        if (m) { m.classList.add('tv-manual-abierta'); m.style.display = ''; }
       }
-      if (e.target && e.target.closest('[onclick*="cerrarTvTurnosComedor"]')) {
-        permisoManualTv = false;
+      if (e.target && e.target.closest('#modalTvTurnosComedor button')) {
+        const txt = (e.target.closest('button').textContent || '').toLowerCase();
+        if (txt.includes('salir') || txt.includes('cerrar') || txt.includes('✕')) {
+          permisoManualTv = false;
+          if (m) { m.classList.remove('tv-manual-abierta'); m.classList.remove('active'); m.style.display = 'none'; }
+        }
       }
     }, true);
 
