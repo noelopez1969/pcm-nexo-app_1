@@ -5339,47 +5339,10 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     let lastHash = '', bloqueado = false;
 
-    async function descargar() {
-      if (bloqueado) return;
-      try {
-        const { data, error } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).maybeSingle();
-        if (error) { marcarEnVivo('ERR: ' + error.message); return; }
-        marcarEnVivo('CLOUD SYNC EN VIVO');
-        if (!data || !data.datos) return;
-        const json = JSON.stringify(data.datos);
-        if (json === lastHash) return;
-        lastHash = json;
-        bloqueado = true;
-        Object.assign(appState, data.datos);
-        appState.tvModalOpen = window.tvAbiertaLocal;
-        if (typeof renderAll === 'function') renderAll();
-        if (typeof renderComedor === 'function') renderComedor();
-        if (typeof renderTvTurnosComedor === 'function') renderTvTurnosComedor();
-        if (typeof renderComedorTv === 'function') renderComedorTv();
-        if (typeof actualizarTvComedor === 'function') actualizarTvComedor();
-        window.alternarTv(window.tvAbiertaLocal);
-      } finally {
-        setTimeout(() => { bloqueado = false; }, 400);
-      }
-    }
-
-    async function subir() {
-      if (bloqueado || typeof appState === 'undefined') return;
-      try {
-        const copia = Object.assign({}, appState, { tvModalOpen: false });
-        const json = JSON.stringify(copia);
-        if (json === lastHash) return;
-        lastHash = json;
-        const { error } = await sb.from('pcmnexo_estado').upsert({ id: ROW_ID, datos: copia });
-        if (error) marcarEnVivo('ERR UP: ' + error.message);
-      } catch (e) {}
-    }
-
-    // --- Control de prioridad de escritura y sincronización ---
     let pausaDescargaHasta = 0;
     let timerSubidaRapida = null;
 
-    function protegerEscritura(ms = 4500) {
+    function protegerEscritura(ms = 5000) {
       pausaDescargaHasta = Math.max(pausaDescargaHasta, Date.now() + ms);
     }
 
@@ -5390,30 +5353,49 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     }
 
     function programarSubidaInmediata() {
-      protegerEscritura(4500);
+      protegerEscritura(5000);
       clearTimeout(timerSubidaRapida);
       timerSubidaRapida = setTimeout(() => {
-        subir();
-      }, 150);
+        subir(true);
+      }, 120);
     }
 
-    // Interceptar descargar() para no sobrescribir datos mientras editas o haces clic
-    const descargarOriginal = descargar;
-    descargar = async function(...args) {
-      if (Date.now() < pausaDescargaHasta || usuarioEditando()) return;
-      return await descargarOriginal.apply(this, args);
-    };
+    async function descargar() {
+      if (bloqueado || Date.now() < pausaDescargaHasta || usuarioEditando()) return;
+      try {
+        const { data, error } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).single();
+        if (error || !data || !data.datos || Date.now() < pausaDescargaHasta || usuarioEditando()) return;
+        const json = JSON.stringify(data.datos);
+        if (json === lastHash) return;
+        lastHash = json;
+        bloqueado = true;
+        Object.assign(appState, data.datos);
+        if (typeof renderTodo === 'function') renderTodo();
+        if (typeof renderTvTurnosComedor === 'function') renderTvTurnosComedor();
+        if (typeof renderComedorTv === 'function') renderComedorTv();
+        if (typeof actualizarTvComedor === 'function') actualizarTvComedor();
+      } catch (e) {
+      } finally {
+        setTimeout(() => { bloqueado = false; }, 300);
+      }
+    }
 
-    // Interceptar subir() para blindar el estado durante la subida a Supabase
-    const subirOriginal = subir;
-    subir = async function(...args) {
-      protegerEscritura(3000);
-      return await subirOriginal.apply(this, args);
-    };
+    async function subir(forzar = false) {
+      if (!forzar && bloqueado) return;
+      if (typeof appState === 'undefined') return;
+      try {
+        const copia = Object.assign({}, appState, { tvModalOpen: false });
+        const json = JSON.stringify(copia);
+        if (!forzar && json === lastHash) return;
+        lastHash = json;
+        protegerEscritura(3000);
+        const { error } = await sb.from('pcmnexo_estado').upsert([{ id: ROW_ID, datos: copia }]);
+        if (error) console.warn('ERR UP:', error.message);
+      } catch (e) {}
+    }
 
-    // Eventos globales en fase de captura
     ['pointerdown', 'keydown', 'focusin'].forEach(evt => {
-      document.addEventListener(evt, () => protegerEscritura(4500), true);
+      document.addEventListener(evt, () => protegerEscritura(5000), true);
     });
 
     ['input', 'change'].forEach(evt => {
@@ -5421,7 +5403,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     });
 
     document.addEventListener('click', (e) => {
-      protegerEscritura(4500);
+      protegerEscritura(5000);
       if (e.target && e.target.closest('button, [role="button"], input[type="submit"]')) {
         programarSubidaInmediata();
       }
@@ -5432,11 +5414,13 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
       }, 100);
     }, true);
 
-    // Arranque e intervalos originales
     descargar();
     setInterval(descargar, 2500);
-    setInterval(subir, 1500);
+    setInterval(() => subir(false), 1500);
     setInterval(() => {
       if (typeof window.sincronizarTarjetasTv === 'function') window.sincronizarTarjetasTv();
     }, 1500);
-  })();
+  }
+  </script>
+  </body>
+</html>
