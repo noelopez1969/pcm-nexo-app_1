@@ -5298,6 +5298,10 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
         Object.assign(appState, data.datos);
         appState.tvModalOpen = window.tvAbiertaLocal;
         if (typeof renderAll === 'function') renderAll();
+        if (typeof renderComedor === 'function') renderComedor();
+        if (typeof renderTvTurnosComedor === 'function') renderTvTurnosComedor();
+        if (typeof renderComedorTv === 'function') renderComedorTv();
+        if (typeof actualizarTvComedor === 'function') actualizarTvComedor();
         window.alternarTv(window.tvAbiertaLocal);
       } finally {
         setTimeout(() => { bloqueado = false; }, 400);
@@ -5319,6 +5323,13 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     descargar();
     setInterval(descargar, 2500);
     setInterval(subir, 1500);
+    document.addEventListener('click', () => {
+      setTimeout(() => {
+        if (typeof renderTvTurnosComedor === 'function') renderTvTurnosComedor();
+        if (typeof renderComedorTv === 'function') renderComedorTv();
+        if (typeof actualizarTvComedor === 'function') actualizarTvComedor();
+      }, 100);
+    });
   }
 })();
 </script>
