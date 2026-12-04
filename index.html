@@ -5375,19 +5375,68 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
       } catch (e) {}
     }
 
-    descargar();
-    setInterval(descargar, 2500);
-    setInterval(subir, 1500);
-    setInterval(() => { if (typeof window.sincronizarTarjetasTv === 'function') window.sincronizarTarjetasTv(); }, 1500);
-    document.addEventListener('click', () => {
+    // --- Control de prioridad de escritura y sincronización ---
+    let pausaDescargaHasta = 0;
+    let timerSubidaRapida = null;
+
+    function protegerEscritura(ms = 4500) {
+      pausaDescargaHasta = Math.max(pausaDescargaHasta, Date.now() + ms);
+    }
+
+    function usuarioEditando() {
+      const el = document.activeElement;
+      if (!el) return false;
+      return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable;
+    }
+
+    function programarSubidaInmediata() {
+      protegerEscritura(4500);
+      clearTimeout(timerSubidaRapida);
+      timerSubidaRapida = setTimeout(() => {
+        subir();
+      }, 150);
+    }
+
+    // Interceptar descargar() para no sobrescribir datos mientras editas o haces clic
+    const descargarOriginal = descargar;
+    descargar = async function(...args) {
+      if (Date.now() < pausaDescargaHasta || usuarioEditando()) return;
+      return await descargarOriginal.apply(this, args);
+    };
+
+    // Interceptar subir() para blindar el estado durante la subida a Supabase
+    const subirOriginal = subir;
+    subir = async function(...args) {
+      protegerEscritura(3000);
+      return await subirOriginal.apply(this, args);
+    };
+
+    // Eventos globales en fase de captura
+    ['pointerdown', 'keydown', 'focusin'].forEach(evt => {
+      document.addEventListener(evt, () => protegerEscritura(4500), true);
+    });
+
+    ['input', 'change'].forEach(evt => {
+      document.addEventListener(evt, () => programarSubidaInmediata(), true);
+    });
+
+    document.addEventListener('click', (e) => {
+      protegerEscritura(4500);
+      if (e.target && e.target.closest('button, [role="button"], input[type="submit"]')) {
+        programarSubidaInmediata();
+      }
       setTimeout(() => {
         if (typeof renderTvTurnosComedor === 'function') renderTvTurnosComedor();
         if (typeof renderComedorTv === 'function') renderComedorTv();
         if (typeof actualizarTvComedor === 'function') actualizarTvComedor();
       }, 100);
-    });
-  }
-})();
-</script>
-</body>
-</html>
+    }, true);
+
+    // Arranque e intervalos originales
+    descargar();
+    setInterval(descargar, 2500);
+    setInterval(subir, 1500);
+    setInterval(() => {
+      if (typeof window.sincronizarTarjetasTv === 'function') window.sincronizarTarjetasTv();
+    }, 1500);
+  })();
