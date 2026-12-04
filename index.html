@@ -977,7 +977,67 @@
       gap: 14px;
       margin-bottom: var(--space-lg);
     }
-
+/* TV Responsive Mobile */
+@media (max-width: 768px) {
+  #modalTvTurnosComedor {
+    padding: 4px !important;
+    align-items: flex-start !important;
+  }
+  #modalTvTurnosComedor .modal-box.tv-bezel {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-width: 4px !important;
+    border-radius: 12px !important;
+    max-height: 96vh !important;
+  }
+  .tv-topbar {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+  .tv-brand-title {
+    font-size: 1.05rem !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .tv-clock-display {
+    font-size: 1.1rem !important;
+  }
+  .tv-content-grid {
+    grid-template-columns: 1fr !important;
+    padding: 12px !important;
+    gap: 14px !important;
+    min-height: auto !important;
+  }
+  .tv-cards-grid-3col {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .tv-card-ready-item,
+  .tv-card-prep-item {
+    min-height: 54px !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+  .tv-card-ready-item .ticket-id,
+  .tv-card-prep-item .ticket-id {
+    font-size: 1rem !important;
+    word-break: break-word !important;
+  }
+  .tv-card-ready-item .ticket-tag,
+  .tv-card-prep-item .ticket-tag {
+    font-size: 0.68rem !important;
+    padding: 3px 7px !important;
+    white-space: normal !important;
+    text-align: center !important;
+  }
+  .tv-bottom-bar {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+    padding: 10px 12px !important;
+    font-size: 0.75rem !important;
+  }
+}
 </style>
 </head>
 <body>
