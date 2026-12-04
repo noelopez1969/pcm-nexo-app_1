@@ -5270,8 +5270,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
           actualizado_en: new Date().toISOString()
         });
       
-    }
-     let permisoManualTv = false;
+    let permisoManualTv = false;
     const origAbrirTv = window.abrirTvTurnosComedor;
     window.abrirTvTurnosComedor = function() {
       if (!permisoManualTv && window.innerWidth <= 900) return;
@@ -5280,15 +5279,28 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
 
     document.addEventListener('click', function(e) {
       const m = document.getElementById('modalTvTurnosComedor');
-      if (e.target && e.target.closest('[onclick*="abrirTv"], [onclick*="TvTurnos"]')) {
+      const btn = e.target ? e.target.closest('button, a, [role="button"]') : null;
+      const textoBtn = btn ? (btn.textContent || '').toLowerCase() : '';
+      const onclickBtn = btn ? (btn.getAttribute('onclick') || '').toLowerCase() : '';
+
+      if (btn && !btn.closest('#modalTvTurnosComedor') && (textoBtn.includes('pantalla tv') || onclickBtn.includes('tv'))) {
         permisoManualTv = true;
-        if (m) { m.classList.add('tv-manual-abierta'); m.style.display = ''; }
+        appState.tvModalOpen = true;
+        if (m) {
+          m.classList.add('tv-manual-abierta');
+          m.classList.add('active');
+          m.style.display = '';
+        }
+        if (typeof origAbrirTv === 'function') origAbrirTv();
       }
-      if (e.target && e.target.closest('#modalTvTurnosComedor button')) {
-        const txt = (e.target.closest('button').textContent || '').toLowerCase();
-        if (txt.includes('salir') || txt.includes('cerrar') || txt.includes('✕')) {
-          permisoManualTv = false;
-          if (m) { m.classList.remove('tv-manual-abierta'); m.classList.remove('active'); m.style.display = 'none'; }
+
+      if (btn && btn.closest('#modalTvTurnosComedor') && (textoBtn.includes('salir') || textoBtn.includes('cerrar') || textoBtn.includes('✕'))) {
+        permisoManualTv = false;
+        appState.tvModalOpen = false;
+        if (m) {
+          m.classList.remove('tv-manual-abierta');
+          m.classList.remove('active');
+          m.style.display = 'none';
         }
       }
     }, true);
