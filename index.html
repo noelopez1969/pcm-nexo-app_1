@@ -5287,20 +5287,33 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     }
   });
 
-  // 2. Forzar visibilidad del modal de TV al frente de toda la pantalla
-  const styleTv = document.createElement('style');
+  // 2. Forzar visibilidad Y SCROLL TÁCTIL en el modal de TV
+ const styleTv = document.createElement('style');
   styleTv.textContent = `
     #modalTvTurnosComedor.tv-forzada-visible {
-      display: flex !important;
+      display: block !important;
       visibility: visible !important;
       opacity: 1 !important;
       position: fixed !important;
-      inset: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-height: 100vh !important;
       z-index: 2147483640 !important;
       background: #090d16 !important;
       overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch !important;
+      touch-action: pan-y !important;
+      padding-bottom: 85px !important;
+    }
+    #modalTvTurnosComedor.tv-forzada-visible > * {
+      max-height: none !important;
+      height: auto !important;
+      overflow: visible !important;
     }
   `;
   document.head.appendChild(styleTv);
@@ -5319,6 +5332,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     if (modal) {
       if (abrir) {
         modal.classList.add('active', 'tv-forzada-visible');
+        modal.scrollTop = 0;
       } else {
         modal.classList.remove('active', 'tv-forzada-visible');
         modal.style.display = 'none';
@@ -5374,6 +5388,16 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     if (json === lastHash) return;
     lastHash = json;
     await sb.from('pcmnexo_estado').upsert({ id: ROW_ID, datos: copia });
+  }
+
+  alternarTv(false);
+  descargar();
+  setInterval(descargar, 3000);
+  setInterval(subir, 2000);
+})();
+</script>
+</body>
+</html>
   }
 
   alternarTv(false);
