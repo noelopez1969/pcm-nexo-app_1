@@ -5211,11 +5211,35 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   document.body.appendChild(btnTv);
 
   let scrollPrevio = 0;
+  window.sincronizarTarjetasTv = function () {
+    const modal = document.getElementById('modalTvTurnosComedor');
+    if (!modal || typeof appState === 'undefined') return;
+
+    const lista = Array.isArray(appState.comedorTvTurnos) ? appState.comedorTvTurnos
+                : Array.isArray(appState.turnosComedor) ? appState.turnosComedor
+                : Array.isArray(appState.pedidosComedor) ? appState.pedidosComedor
+                : [];
+
+    const listos = lista.filter(t => String(t.estado || '').toUpperCase().includes('LISTO'));
+    const prep = lista.filter(t => !String(t.estado || '').toUpperCase().includes('LISTO') && !String(t.estado || '').toUpperCase().includes('ENTREGADO'));
+
+    const grids = modal.querySelectorAll('.tv-cards-grid-3col');
+    if (grids.length >= 2) {
+      grids[0].innerHTML = listos.length
+        ? listos.map(t => `<div class="tv-card-ready-item"><span class="ticket-id">${t.folio || t.turno || t.id || ''} - ${t.empleado || t.nombre || t.cliente || ''}</span><span class="ticket-tag">LISTO</span></div>`).join('')
+        : '<div style="color:#94a3b8;padding:12px;">Sin pedidos listos por recoger</div>';
+
+      grids[1].innerHTML = prep.length
+        ? prep.map(t => `<div class="tv-card-prep-item"><span class="ticket-id">${t.folio || t.turno || t.id || ''} - ${t.empleado || t.nombre || t.cliente || ''}</span><span class="ticket-tag">EN PREPARACIÓN</span></div>`).join('')
+        : '<div style="color:#94a3b8;padding:12px;">Sin pedidos en preparación</div>';
+    }
+  };
   window.alternarTv = function (abrir) {
     window.tvAbiertaLocal = abrir;
     const modal = document.getElementById('modalTvTurnosComedor');
     if (modal) {
       if (abrir) {
+        window.sincronizarTarjetasTv();
         scrollPrevio = window.scrollY || 0;
         if (modal.parentElement !== document.body) {
           document.body.appendChild(modal);
@@ -5323,6 +5347,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     descargar();
     setInterval(descargar, 2500);
     setInterval(subir, 1500);
+    setInterval(() => { if (typeof window.sincronizarTarjetasTv === 'function') window.sincronizarTarjetasTv(); }, 1500);
     document.addEventListener('click', () => {
       setTimeout(() => {
         if (typeof renderTvTurnosComedor === 'function') renderTvTurnosComedor();
