@@ -5172,23 +5172,9 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     document.addEventListener('DOMContentLoaded', initApp);
   </script>
 
-<!-- CONEXIÓN SUPABASE + BOTÓN TV TURNOS -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- BLOQUE 1: BOTÓN TV TURNOS + SCROLL TÁCTIL (INDEPENDIENTE) -->
 <script>
 (function () {
-  const SUPABASE_URL = 'https://clhvcrztaxdopyelkmfl.supabase.co2';
-  const SUPABASE_KEY = • 'sb_publishable_MA9u2uXKf32-vOEDOKpoIA_ohrq5T8e';
-  const ROW_ID = 'planta_guadalupe_principal';
-
-  // 1. Indicador arriba
-  document.querySelectorAll('*').forEach(el => {
-    if (el.children.length === 0 && el.textContent.trim() === 'LAN 12 ms') {
-      el.textContent = 'CLOUD SYNC EN VIVO';
-      el.style.color = '#10b981';
-    }
-  });
-
-  // 2. Estilos para que la TV capture el scroll y congele el fondo
   const styleTv = document.createElement('style');
   styleTv.textContent = `
     body.modo-tv-nativo > *:not(#modalTvTurnosComedor):not(#btnFlotanteTvTurnos) {
@@ -5216,8 +5202,7 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   `;
   document.head.appendChild(styleTv);
 
-  // 3. Botón flotante para abrir/cerrar TV Turnos
-  let tvAbierta = false;
+  window.tvAbiertaLocal = false;
   const btnTv = document.createElement('button');
   btnTv.id = 'btnFlotanteTvTurnos';
   btnTv.type = 'button';
@@ -5226,8 +5211,8 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   document.body.appendChild(btnTv);
 
   let scrollPrevio = 0;
-  function alternarTv(abrir) {
-    tvAbierta = abrir;
+  window.alternarTv = function (abrir) {
+    window.tvAbiertaLocal = abrir;
     const modal = document.getElementById('modalTvTurnosComedor');
     if (modal) {
       if (abrir) {
@@ -5247,12 +5232,12 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     }
     btnTv.textContent = abrir ? '✕ Cerrar TV' : '📺 TV Turnos';
     btnTv.style.background = abrir ? '#dc2626' : '#059669';
-  }
+  };
 
   btnTv.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    alternarTv(!tvAbierta);
+    window.alternarTv(!window.tvAbiertaLocal);
   });
 
   document.addEventListener('click', (e) => {
@@ -5262,45 +5247,76 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     if (txt.includes('Abrir Pantalla TV')) {
       e.preventDefault();
       e.stopPropagation();
-      alternarTv(true);
-    } else if (txt.includes('Salir') && tvAbierta) {
-      alternarTv(false);
+      window.alternarTv(true);
+    } else if (txt.includes('Salir') && window.tvAbiertaLocal) {
+      window.alternarTv(false);
     }
   }, true);
 
-  // 4. Sincronización en la nube (PC <-> Teléfono)
-  if (!window.supabase || SUPABASE_KEY.includes('PEGA_AQUI')) return;
+  window.alternarTv(false);
+})();
+</script>
+
+<!-- BLOQUE 2: SINCRONIZACIÓN SUPABASE (PC <-> TELÉFONO) -->
+<script src="https://jsdelivr.net"></script>
+<script>
+(function () {
+  const SUPABASE_URL = 'https://supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_MA9u2uXKf32-vOEDOKpoIA_ohrq5T8e';
+  const ROW_ID = 'planta_guadalupe_principal';
+
+  function marcarEnVivo(texto) {
+    document.querySelectorAll('*').forEach(el => {
+      if (el.children.length === 0 && (el.textContent.trim() === 'LAN 12 ms' || el.textContent.includes('CLOUD'))) {
+        el.textContent = texto;
+        el.style.color = '#10b981';
+      }
+    });
+  }
+
+  if (!window.supabase) {
+    marcarEnVivo('SIN SDK CLOUD');
+    return;
+  }
+
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   let lastHash = '', bloqueado = false;
 
   async function descargar() {
     if (bloqueado) return;
-    const { data } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).single();
-    if (!data || !data.datos) return;
-    const json = JSON.stringify(data.datos);
-    if (json === lastHash) return;
-    lastHash = json;
-    bloqueado = true;
-    Object.assign(appState, data.datos);
-    appState.tvModalOpen = tvAbierta;
-    if (typeof renderAll === 'function') renderAll();
-    alternarTv(tvAbierta);
-    setTimeout(() => { bloqueado = false; }, 400);
+    try {
+      const { data, error } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).maybeSingle();
+      if (error) { marcarEnVivo('ERR: ' + error.message); return; }
+      marcarEnVivo('CLOUD SYNC EN VIVO');
+      if (!data || !data.datos) return;
+      const json = JSON.stringify(data.datos);
+      if (json === lastHash) return;
+      lastHash = json;
+      bloqueado = true;
+      Object.assign(appState, data.datos);
+      appState.tvModalOpen = window.tvAbiertaLocal;
+      if (typeof renderAll === 'function') renderAll();
+      window.alternarTv(window.tvAbiertaLocal);
+    } finally {
+      setTimeout(() => { bloqueado = false; }, 400);
+    }
   }
 
   async function subir() {
     if (bloqueado || typeof appState === 'undefined') return;
-    const copia = Object.assign({}, appState, { tvModalOpen: false });
-    const json = JSON.stringify(copia);
-    if (json === lastHash) return;
-    lastHash = json;
-    await sb.from('pcmnexo_estado').upsert({ id: ROW_ID, datos: copia });
+    try {
+      const copia = Object.assign({}, appState, { tvModalOpen: false });
+      const json = JSON.stringify(copia);
+      if (json === lastHash) return;
+      lastHash = json;
+      const { error } = await sb.from('pcmnexo_estado').upsert({ id: ROW_ID, datos: copia });
+      if (error) marcarEnVivo('ERR UP: ' + error.message);
+    } catch (e) {}
   }
 
-  alternarTv(false);
   descargar();
-  setInterval(descargar, 3000);
-  setInterval(subir, 2000);
+  setInterval(descargar, 2500);
+  setInterval(subir, 1500);
 })();
 </script>
 </body>
