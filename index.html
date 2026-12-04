@@ -5287,20 +5287,42 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
     }
   });
 
-  // 2. Botón flotante para abrir/cerrar TV Turnos
+  // 2. Forzar visibilidad del modal de TV al frente de toda la pantalla
+  const styleTv = document.createElement('style');
+  styleTv.textContent = `
+    #modalTvTurnosComedor.tv-forzada-visible {
+      display: flex !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 2147483640 !important;
+      background: #090d16 !important;
+      overflow-y: auto !important;
+    }
+  `;
+  document.head.appendChild(styleTv);
+
+  // 3. Botón flotante para abrir/cerrar TV Turnos
   let tvAbierta = false;
   const btnTv = document.createElement('button');
   btnTv.type = 'button';
   btnTv.textContent = '📺 TV Turnos';
-  btnTv.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#059669;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,0.35);cursor:pointer;';
+  btnTv.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#059669;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,0.45);cursor:pointer;';
   document.body.appendChild(btnTv);
 
   function alternarTv(abrir) {
     tvAbierta = abrir;
     const modal = document.getElementById('modalTvTurnosComedor');
     if (modal) {
-      modal.style.setProperty('display', abrir ? 'flex' : 'none', 'important');
-      if (abrir) modal.classList.add('active'); else modal.classList.remove('active');
+      if (abrir) {
+        modal.classList.add('active', 'tv-forzada-visible');
+      } else {
+        modal.classList.remove('active', 'tv-forzada-visible');
+        modal.style.display = 'none';
+      }
     }
     btnTv.textContent = abrir ? '✕ Cerrar TV' : '📺 TV Turnos';
     btnTv.style.background = abrir ? '#dc2626' : '#059669';
@@ -5313,12 +5335,19 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
   });
 
   document.addEventListener('click', (e) => {
-    const txt = (e.target.textContent || '').trim();
-    if (txt.includes('Abrir Pantalla TV')) alternarTv(true);
-    if (txt.includes('Salir') && tvAbierta) alternarTv(false);
-  });
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+    if (txt.includes('Abrir Pantalla TV')) {
+      e.preventDefault();
+      e.stopPropagation();
+      alternarTv(true);
+    } else if (txt.includes('Salir') && tvAbierta) {
+      alternarTv(false);
+    }
+  }, true);
 
-  // 3. Sincronización en la nube (PC <-> Teléfono)
+  // 4. Sincronización en la nube (PC <-> Teléfono)
   if (!window.supabase || SUPABASE_KEY.includes('PEGA_AQUI')) return;
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   let lastHash = '', bloqueado = false;
