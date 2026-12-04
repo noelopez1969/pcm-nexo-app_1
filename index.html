@@ -5271,97 +5271,80 @@ Status: INGRESADO Y DISPONIBLE EN ALMACÉN ALTERNO`;
         });
       
     let permisoManualTv = false;
+<!-- CONEXIÓN SUPABASE + BOTÓN TV TURNOS -->
+<script src="https://jsdelivr.net"></script>
+<script>
+(function () {
+  const SUPABASE_URL = 'https://supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Mc8n6M3fZ-u504B2p1eLA_zhyJTR9';
+  const ROW_ID = 1;
 
-    function forzarCerrarTvLocal() {
-      if (permisoManualTv) return;
-      appState.tvModalOpen = false;
-      const modalTv = document.getElementById('modalTvTurnosComedor');
-      if (modalTv) {
-        modalTv.classList.remove('tv-manual-abierta');
-        modalTv.classList.remove('active');
-        modalTv.style.display = 'none';
-      }
+  // 1. Indicador arriba
+  document.querySelectorAll('*').forEach(el => {
+    if (el.children.length === 0 && el.textContent.trim() === 'LAN 12 ms') {
+      el.textContent = 'CLOUD SYNC EN VIVO';
+      el.style.color = '#10b981';
     }
+  });
 
-    function toggleTvMovil() {
-      const m = document.getElementById('modalTvTurnosComedor');
-      if (!m) return;
-      if (!permisoManualTv) {
-        permisoManualTv = true;
-        appState.tvModalOpen = true;
-        m.classList.add('tv-manual-abierta');
-        m.classList.add('active');
-        m.style.display = 'block';
-        if (typeof renderAll === 'function') renderAll();
-      } else {
-        permisoManualTv = false;
-        forzarCerrarTvLocal();
-      }
+  // 2. Botón flotante para abrir/cerrar TV Turnos
+  let tvAbierta = false;
+  const btnTv = document.createElement('button');
+  btnTv.textContent = '📺 TV Turnos';
+  btnTv.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#059669;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,0.35);cursor:pointer;';
+  document.body.appendChild(btnTv);
+
+  function alternarTv(abrir) {
+    tvAbierta = abrir;
+    const modal = document.getElementById('modalTvTurnosComedor');
+    if (modal) {
+      modal.style.setProperty('display', abrir ? 'flex' : 'none', 'important');
+      if (abrir) modal.classList.add('active'); else modal.classList.remove('active');
     }
-
-    // Crear botón táctil directo para móviles (si ancho <= 900px)
-    if (window.innerWidth <= 900 && !document.getElementById('btnFlotanteTvMovil')) {
-      const btnTv = document.createElement('button');
-      btnTv.id = 'btnFlotanteTvMovil';
-      btnTv.textContent = '📺 TV Turnos';
-      btnTv.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#0f172a;color:#38bdf8;border:2px solid #38bdf8;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.4);cursor:pointer;';
-      btnTv.onclick = toggleTvMovil;
-      document.body.appendChild(btnTv);
-    }
-
-    // También escuchar el botón Salir dentro de la TV
-    document.addEventListener('click', function(e) {
-      const m = document.getElementById('modalTvTurnosComedor');
-      if (e.target && e.target.closest('#modalTvTurnosComedor')) {
-        const txt = (e.target.textContent || '').toLowerCase();
-        if (txt.includes('salir') || txt.includes('cerrar') || txt.trim() === '✕') {
-          permisoManualTv = false;
-          forzarCerrarTvLocal();
-        }
-      }
-    }, true);
-
-    forzarCerrarTvLocal();
-    setTimeout(forzarCerrarTvLocal, 300);
-    setTimeout(forzarCerrarTvLocal, 1000);
-    setTimeout(forzarCerrarTvLocal, 2500);
-    pullFromCloud();
-
-    sb.channel('pcmnexo-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pcmnexo_estado', filter: 'id=eq.' + ROW_ID }, payload => {
-        if (payload.new && payload.new.datos) applyRemoteState(payload.new.datos);
-      })
-      .subscribe();
-
-    setInterval(pullFromCloud, 4000);
+    btnTv.textContent = abrir ? '✕ Cerrar TV' : '📺 TV Turnos';
+    btnTv.style.background = abrir ? '#dc2626' : '#059669';
   }
-})();
-</script>
 
-    function forzarCerrarTvLocal() {
-      if (permisoManualTv) return;
-      appState.tvModalOpen = false;
-      if (typeof cerrarTvTurnosComedor === 'function') cerrarTvTurnosComedor();
-      const modalTv = document.getElementById('modalTvTurnosComedor');
-      if (modalTv) {
-        modalTv.classList.remove('active');
-        modalTv.style.display = 'none';
-      }
-    }
+  btnTv.addEventListener('click', () => alternarTv(!tvAbierta));
+  document.addEventListener('click', (e) => {
+    const txt = (e.target.textContent || '').trim();
+    if (txt.includes('Abrir Pantalla TV')) alternarTv(true);
+    if (txt.includes('Salir') && tvAbierta) alternarTv(false);
+  });
 
-    forzarCerrarTvLocal();
-    setTimeout(forzarCerrarTvLocal, 300);
-    setTimeout(forzarCerrarTvLocal, 1000);
-    setTimeout(forzarCerrarTvLocal, 2500);
-    pullFromCloud();
-    sb.channel('pcmnexo-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pcmnexo_estado', filter: 'id=eq.' + ROW_ID }, payload => {
-        if (payload.new && payload.new.datos) applyRemoteState(payload.new.datos);
-      })
-      .subscribe();
+  // 3. Sincronización en la nube (PC <-> Teléfono)
+  if (!window.supabase) return;
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let lastHash = '', bloqueado = false;
 
-    setInterval(pullFromCloud, 4000);
+  async function descargar() {
+    if (bloqueado) return;
+    const { data } = await sb.from('pcmnexo_estado').select('datos').eq('id', ROW_ID).single();
+    if (!data || !data.datos) return;
+    const json = JSON.stringify(data.datos);
+    if (json === lastHash) return;
+    lastHash = json;
+    bloqueado = true;
+    Object.assign(appState, data.datos);
+    appState.tvModalOpen = tvAbierta;
+    if (typeof renderAll === 'function') renderAll();
+    alternarTv(tvAbierta);
+    setTimeout(() => { bloqueado = false; }, 400);
   }
+
+  async function subir() {
+    if (bloqueado || typeof appState === 'undefined') return;
+    const copia = Object.assign({}, appState, { tvModalOpen: false });
+    const json = JSON.stringify(copia);
+    if (json === lastHash) return;
+    lastHash = json;
+    await sb.from('pcmnexo_estado').upsert({ id: ROW_ID, datos: copia });
+  }
+
+  alternarTv(false);
+  descargar();
+  setInterval(descargar, 3000);
+  setInterval(subir, 2000);
 })();
 </script>
 </body>
