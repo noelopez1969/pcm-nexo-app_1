@@ -6322,7 +6322,40 @@ document.addEventListener('DOMContentLoaded', function() { setTimeout(arrancarMo
 setTimeout(arrancarModuloComedor, 200);
 }
 })();
-
 </script>
+  <script>
+  (function() {
+    // Sincronización completa en tiempo real (PC <-> Teléfono)
+    function refrescarInterfazDesdeNube() {
+      if (typeof renderSessionChip === 'function') renderSessionChip();
+      if (typeof renderIndice === 'function') renderIndice();
+      if (typeof renderPizarron === 'function') renderPizarron();
+      if (typeof window.renderComedorMenu === 'function') window.renderComedorMenu();
+      if (typeof renderComedorTracking === 'function') renderComedorTracking();
+      if (typeof renderTvTurnos === 'function') renderTvTurnos();
+      if (typeof renderCocinaTvControls === 'function') renderCocinaTvControls();
+      if (typeof renderWorkstationWidget === 'function') renderWorkstationWidget();
+      if (typeof window.cargarHistorialComedorNomina === 'function') window.cargarHistorialComedorNomina();
+      if (typeof window.sincronizarTarjetasTv === 'function') window.sincronizarTarjetasTv();
+      if (typeof renderBitacoras === 'function') renderBitacoras();
+      if (typeof renderOtList === 'function') renderOtList();
+      if (typeof renderMroCatalog === 'function') renderMroCatalog();
+      if (typeof renderAlterno === 'function') renderAlterno();
+    }
+
+    // Exponer renderTodo globalmente para que el script de Supabase lo ejecute al descargar
+    window.renderTodo = refrescarInterfazDesdeNube;
+
+    // Refresco automático del historial de saldo en Supabase cada 4 segundos (PC <-> Teléfono)
+    setInterval(function() {
+      const vistaComedor = document.getElementById('view-comedor');
+      if (vistaComedor && vistaComedor.classList.contains('active')) {
+        if (typeof window.cargarHistorialComedorNomina === 'function') {
+          window.cargarHistorialComedorNomina();
+        }
+      }
+    }, 4000);
+  })();
+  </script>
   </body>
-</html
+</html>
