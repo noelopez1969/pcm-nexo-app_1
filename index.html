@@ -6357,5 +6357,189 @@ setTimeout(arrancarModuloComedor, 200);
     }, 4000);
   })();
   </script>
+  <script>
+  (function() {
+    const SB_URL = 'https://' + 'clhvcrztaxdopyelkmfl.' + 'supabase.co';
+    const SB_KEY = 'sb_publishable_MA9uZwXkF32-vDEDOKPoIA_ohrq5T8a';
+    const SB_HEADERS = {
+      'apikey': SB_KEY,
+      'Authorization': 'Bearer ' + SB_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    };
+
+    // Fecha local exacta (evita desfase UTC después de las 6pm en Monterrey)
+    function fechaLocalHoy() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // 1. Guardar consumo directamente en Supabase (REST API sin depender de SDK externo)
+    window.registrarConsumoEnHistorial = async function(registro) {
+      const fechaReal = fechaLocalHoy();
+      registro.fecha = fechaReal;
+
+      const keyLocal = 'pcm_consumos_nomina_' + registro.nomina;
+      let listaLocal = [];
+      try { listaLocal = JSON.parse(localStorage.getItem(keyLocal) || '[]'); } catch (e) {}
+      listaLocal.unshift(registro);
+      localStorage.setItem(keyLocal, JSON.stringify(listaLocal));
+
+      try {
+        const res = await fetch(SB_URL + '/rest/v1/comedor_consumos', {
+          method: 'POST',
+          headers: SB_HEADERS,
+          body: JSON.stringify([{
+            folio: String(registro.id),
+            nomina: String(registro.nomina),
+            usuario: String(registro.usuario || ''),
+            fecha: fechaReal,
+            modalidad: String(registro.modalidad || ''),
+            detalle: String(registro.detalle || ''),
+            total: Number(registro.total) || 0
+          }])
+        });
+        if (!res.ok) {
+          const errTxt = await res.text();
+          console.error('Error guardando en Supabase:', errTxt);
+          if (typeof showToast === 'function') showToast('Aviso nube: ' + errTxt.slice(0, 60));
+        }
+      } catch (e) {
+        console.warn('Sin conexión para subir consumo:', e);
+      }
+
+      const nomActiva = document.getElementById('comedorNominaActivaInput')?.value.trim() || '12333';
+      if (String(registro.nomina) === String(nomActiva)) {
+        await window.cargarHistorialComedorNomina();
+      }
+    };
+
+    // 2. Consultar saldo e historial directamente desde Supabase en PC y Teléfono
+    window.cargarHistorialComedorNomina = async function() {
+      const nomina = (document.getElementById('comedorNominaActivaInput')?.value || localStorage.getItem('pcm_comedor_nomina_activa') || '12333').trim();
+      const desde = document.getElementById('comedorDesde')?.value || '2020-01-01';
+      const hasta = document.getElementById('comedorHasta')?.value || '2099-12-31';
+
+      let registros = [];
+      let nubeOk = false;
+
+      try {
+        const url = SB_URL + '/rest/v1/comedor_consumos?nomina=eq.' + encodeURIComponent(nomina) +
+                    '&fecha=gte.' + encodeURIComponent(desde) +
+                    '&fecha=lte.' + encodeURIComponent(hasta) +
+                    '&order=created_at.desc';
+        const res = await fetch(url, { method: 'GET', headers: SB_HEADERS });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            nubeOk = true;
+            registros = data.map(function(r) {
+              return {
+                id: r.folio,
+                fecha: r.fecha,
+                nomina: r.nomina,
+                usuario: r.usuario,
+                modalidad: r.modalidad,
+                detalle: r.detalle,
+                total: Number(r.total) || 0
+              };
+            });
+          }
+        }
+      } catch (e) {}
+
+      // Sincronizar también consumos locales que aún no estén en la nube
+      try {
+        const locales = JSON.parse(localStorage.getItem('pcm_consumos_nomina_' + nomina) || '[]');
+        const foliosNube = new Set(registros.map(function(r) { return r.id; }));
+        for (let i = 0; i < locales.length; i++) {
+          const loc = locales[i];
+          if (!foliosNube.has(loc.id)) {
+            if (loc.fecha >= desde && loc.fecha <= hasta) registros.push(loc);
+            // Subir automáticamente a Supabase el registro local huérfano (ej. hecho antes en la PC)
+            if (nubeOk) {
+              fetch(SB_URL + '/rest/v1/comedor_consumos', {
+                method: 'POST',
+                headers: SB_HEADERS,
+                body: JSON.stringify([{
+                  folio: String(loc.id),
+                  nomina: String(loc.nomina || nomina),
+                  usuario: String(loc.usuario || ''),
+                  fecha: loc.fecha || fechaLocalHoy(),
+                  modalidad: String(loc.modalidad || ''),
+                  detalle: String(loc.detalle || ''),
+                  total: Number(loc.total) || 0
+                }])
+              }).catch(function() {});
+            }
+          }
+        }
+      } catch (e) {}
+
+      const saldo = registros.reduce(function(acc, h) { return acc + (Number(h.total) || 0); }, 0);
+      const saldoEl = document.getElementById('comedorSaldoRango');
+      const countBadge = document.getElementById('comedorMovimientosCount');
+      if (saldoEl) saldoEl.textContent = '$' + saldo.toFixed(2) + ' MXN';
+      if (countBadge) countBadge.textContent = registros.length + ' consumos';
+
+      const body = document.getElementById('comedorHistoryBody');
+      if (!body) return;
+      body.innerHTML = '';
+
+      if (registros.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.setAttribute('colspan', '6');
+        td.className = 'section-sub';
+        td.textContent = 'Sin consumos registrados para la nómina #' + nomina + ' en estas fechas.';
+        tr.appendChild(td);
+        body.appendChild(tr);
+        return;
+      }
+
+      registros.forEach(function(h) {
+        const tr = document.createElement('tr');
+        const vals = [
+          h.id,
+          h.fecha,
+          h.usuario || ('Nómina #' + h.nomina),
+          h.modalidad,
+          h.detalle,
+          '$' + (Number(h.total) || 0).toFixed(2)
+        ];
+        vals.forEach(function(v, idx) {
+          const td = document.createElement('td');
+          if (idx === 0 || idx === 1) td.className = 'mono-val';
+          if (idx === 5) td.className = 'num-col';
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    };
+
+    // 3. Refresco automático global (Menú, TV y Saldo) cada 3 segundos
+    window.renderTodo = function() {
+      if (typeof renderSessionChip === 'function') renderSessionChip();
+      if (typeof renderIndice === 'function') renderIndice();
+      if (typeof renderPizarron === 'function') renderPizarron();
+      if (typeof window.renderComedorMenu === 'function') window.renderComedorMenu();
+      if (typeof renderComedorTracking === 'function') renderComedorTracking();
+      if (typeof renderTvTurnos === 'function') renderTvTurnos();
+      if (typeof renderCocinaTvControls === 'function') renderCocinaTvControls();
+      if (typeof renderWorkstationWidget === 'function') renderWorkstationWidget();
+      if (typeof window.cargarHistorialComedorNomina === 'function') window.cargarHistorialComedorNomina();
+      if (typeof window.sincronizarTarjetasTv === 'function') window.sincronizarTarjetasTv();
+    };
+
+    setInterval(function() {
+      window.cargarHistorialComedorNomina();
+    }, 3000);
+
+    setTimeout(function() {
+      window.cargarHistorialComedorNomina();
+    }, 400);
+  })();
+  </script>
   </body>
 </html>
